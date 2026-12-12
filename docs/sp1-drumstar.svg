@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="944" height="710" viewBox="0 0 944 710"
+     role="img" aria-labelledby="title description">
+  <title id="title">Elka Drumstar 64 controls on the Teenage Engineering SP-1</title>
+  <desc id="description">Flick up twice from TR-66 for the Elka Drumstar 64.
+    Faders set tempo, drum and percussion balance, rhythm and row.
+    Track buttons select variations 1 to 4. A steady bright LED shows a
+    recorded variation. A blinking LED shows an inferred one.
+    Tap Function while stopped to arm the intro, or while playing for a fill.
+    Hold Function to shut down. Play, volume and USB MIDI work in all engines.</desc>
+
+  <style>
+    .case, .key, .socket, .detail, .highlight, .leader, .guide {
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .case { stroke: #303231; stroke-width: 1.5; }
+    .key { stroke: #676b67; stroke-width: 1; }
+    .socket { fill: #242625; stroke: #606460; stroke-width: .9; }
+    .detail, .highlight, .leader, .guide { fill: none; }
+    .detail { stroke: #777b76; stroke-width: .85; }
+    .highlight { stroke: #f8f8f5; stroke-width: .85; }
+    .leader { stroke: #787a71; stroke-width: 1.1; }
+    .guide { stroke: #aa3b2b; stroke-width: 1.15; }
+    .label, .note { font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif; }
+    .label { fill: #252623; font-size: 24px; font-weight: 700; }
+    .note { fill: #504f48; font-size: 20px; }
+    .id, .caption { font-family: "IBM Plex Mono", Menlo, monospace; font-weight: 600; }
+    .id { fill: #a3382e; font-size: 17px; }
+    .caption { fill: #605d54; font-size: 15px; letter-spacing: 1px; }
+  </style>
+
+  <defs>
+    <path id="deck" d="M8 0h244a8 8 0 0 1 8 8v348a8 8 0 0 1-8 8H8a8 8 0 0 1-8-8V8a8 8 0 0 1 8-8Z"/>
+    <path id="shell" d="M.99 4.14A8 8 0 0 1 8 0h244a8 8 0 0 1 8 8v348
+                       a8 8 0 0 1-.99 3.86l-16 29A8 8 0 0 1 236 393H-8
+                       a8 8 0 0 1-8-8V37a8 8 0 0 1 .99-3.86Z"/>
+    <clipPath id="deck-clip"><use xlink:href="#deck"/></clipPath>
+    <clipPath id="shell-clip"><use xlink:href="#shell"/></clipPath>
+
+    <g id="fader">
+      <rect class="socket" x="-6.5" y="146" width="13" height="73" rx="6.5"/>
+      <path d="M0 151v63" stroke="#777b75" stroke-width="2"/>
+      <path d="M.8 151v63" stroke="#b0b3ac" stroke-width=".6"/>
+      <path class="highlight" d="M-7.6 154v58a7.6 7.6 0 0 0 7.6 7.6"/>
+    </g>
+    <g id="fader-cap">
+      <!-- The cap sits above the rail, along the enclosure's depth axis. -->
+      <path class="key" fill="#9ea29e" d="M-6.6 0l-3.5 7.4
+            c-1.2 2.7 1.5 5 5.2 5.2c4 .2 7.3-1.6 8-3.9L6.6 0Z"/>
+      <ellipse class="key" rx="6.6" ry="4.9" fill="#e8eae6"/>
+      <path class="highlight" d="M-4.2-1.3q3.6-2.5 7.7-.5"/>
+    </g>
+    <g id="track-key">
+      <rect class="key" x="-9.8" y="285.8" width="17" height="35.8" rx="2.2" fill="#9fa49f"/>
+      <rect class="key" x="-8.5" y="282.8" width="17" height="35.8" rx="2.2" fill="#eef0eb"/>
+      <path class="highlight" d="M-6.6 315.3v-28.7q0-1.8 1.8-1.8H6"/>
+    </g>
+    <circle id="led-off" r="2.35" fill="#383a36"/>
+    <circle id="led-on" r="2.65" fill="#fffcf1" stroke="#6d6d63" stroke-width=".9"/>
+    <circle id="leader-dot" r="2.25" fill="#666b62"/>
+  </defs>
+
+  <rect x=".5" y=".5" width="943" height="709" rx="12" fill="#faf9f6" stroke="#deddd6"/>
+
+  <!-- Edge controls checked against learn.adafruit.com/hacking-the-teenage-engineering-sp-1/pinout. -->
+  <text class="label" x="30" y="48">Volume</text>
+  <text class="note" x="30" y="74">Master output</text>
+  <path class="leader" d="M139 40h171"/>
+  <g transform="translate(310 24)">
+    <rect width="260" height="32" rx="6" fill="#d8dad5"/>
+    <path d="M217 0h37a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6h-37Z" fill="#ebe5d8"/>
+    <path class="detail" d="M217 0v32"/>
+    <path class="highlight" d="M6 2.5h208m6 0h34"/>
+    <circle class="key" cx="39.5" cy="16" r="9.5" fill="#c6cac4"/>
+    <circle class="key" cx="85.5" cy="16" r="9.5" fill="#c6cac4"/>
+    <path class="highlight" d="M33 16a6.5 6.5 0 0 1 6.5-6.5M79 16a6.5 6.5 0 0 1 6.5-6.5"/>
+    <rect class="case" width="260" height="32" rx="6" fill="none"/>
+  </g>
+  <path class="guide" d="M345 67h9m37 0h9m-4.5-4.5v9"/>
+  <text class="caption" x="591" y="47">TOP EDGE</text>
+
+  <!-- Front, left and bottom of the same enclosure -->
+  <g transform="matrix(1.02 -.29 .55 .94 231 157)">
+    <use xlink:href="#shell" fill="#c6c9c3"/>
+    <g clip-path="url(#shell-clip)">
+      <path fill="#b8bcb6" d="M8 356h252v38H-16l8-9Z"/>
+      <path fill="#d5cdbd" d="M217 356h43v38h-59v-1Z"/>
+      <path class="detail" d="M217 364l-16 29M8 364l-16 29"/>
+      <path class="highlight" d="M-13 42v339m11 8h200m6 0h31"/>
+    </g>
+    <use xlink:href="#shell" class="case" fill="none"/>
+
+    <g transform="matrix(-.551724 1 0 1 0 0)">
+      <rect class="socket" x="4" y="47" width="19" height="41" rx="4.2"/>
+      <rect class="key" x="7" y="49" width="18" height="37" rx="3.5" fill="#eee8db"/>
+      <path class="highlight" d="M9.5 83V54q0-2.5 2.5-2.5h9"/>
+      <circle cx="15" cy="113" r="1.6" fill="#383a36"/>
+    </g>
+
+    <!-- The two TRS sockets have identical outer dimensions. -->
+    <g transform="matrix(1 0 -.551724 1 0 364)">
+      <rect class="socket" x="44" y="9" width="41" height="10" rx="4.8"/>
+      <rect x="50" y="13.2" width="29" height="1.6" rx=".8" fill="#959992"/>
+      <ellipse class="socket" cx="162" cy="14" rx="8.5" ry="5.6"/>
+      <ellipse class="socket" cx="209" cy="14" rx="8.5" ry="5.6"/>
+      <path class="detail" d="M46.5 17.6q1.5 1.8 4.5 1.8h27
+                             M157 16.6q5 2.7 10 0m37 0q5 2.7 10 0"/>
+    </g>
+
+    <use xlink:href="#deck" fill="#e4e6e1"/>
+    <path d="M217 0h43v364h-43Z" clip-path="url(#deck-clip)" fill="#ebe5d8"/>
+    <path class="detail" d="M217 0v364"/>
+    <path class="highlight" d="M3 354V9q0-6 6-6h204m7 0h31q6 0 6 6v345M9 361h204m7 0h31"/>
+    <use xlink:href="#deck" class="case" fill="none"/>
+
+    <path d="M238.5 56.5l6.5 11.5h-13Z" fill="#c63e2e"/>
+    <circle cx="238.5" cy="292" r="2.05" fill="#383a36"/>
+    <circle cx="238.5" cy="302" r="2.05" fill="#383a36"/>
+
+    <use xlink:href="#fader" x="31"/>
+    <use xlink:href="#fader" x="83"/>
+    <use xlink:href="#fader" x="135"/>
+    <use xlink:href="#fader" x="187"/>
+    <use xlink:href="#fader-cap" x="34.5" y="160"/>
+    <use xlink:href="#fader-cap" x="86.5" y="176"/>
+    <use xlink:href="#fader-cap" x="138.5" y="163"/>
+    <use xlink:href="#fader-cap" x="190.5" y="188"/>
+
+    <use xlink:href="#led-off" x="31" y="250"/>
+    <use xlink:href="#led-on" x="83" y="250"/>
+    <use xlink:href="#led-off" x="135" y="250"/>
+    <use xlink:href="#led-off" x="187" y="250"/>
+    <use xlink:href="#track-key" x="31"/>
+    <use xlink:href="#track-key" x="83"/>
+    <use xlink:href="#track-key" x="135"/>
+    <use xlink:href="#track-key" x="187"/>
+
+    <path class="guide" d="M31 134v7m52-7v7m52-7v7m52-7v7
+                           M31 324v6m52-6v6m52-6v6m52-6v6"/>
+  </g>
+
+  <!-- Annotation labels stay upright in the angled view. -->
+  <g class="id" text-anchor="middle">
+    <text x="333" y="268">F1</text>
+    <text x="386" y="253">F2</text>
+    <text x="439" y="238">F3</text>
+    <text x="492" y="223">F4</text>
+    <text x="452" y="471">T1</text>
+    <text x="505" y="456">T2</text>
+    <text x="558" y="441">T3</text>
+    <text x="611" y="426">T4</text>
+  </g>
+
+  <path class="leader" d="M215 167h11v70h40"/>
+  <use xlink:href="#leader-dot" x="266" y="237"/>
+  <text class="label" x="30" y="175">Engine rocker</text>
+  <text class="note" x="30" y="202">Down · Mini Pops 7</text>
+  <text class="note" x="30" y="228">Down twice · TR-66</text>
+  <text class="note" x="30" y="254">Swap on next bar</text>
+
+  <g class="id">
+    <text x="30" y="317">F1</text>
+    <text x="30" y="376">F2</text>
+    <text x="30" y="435">F3</text>
+    <text x="30" y="494">F4</text>
+  </g>
+  <g class="label">
+    <text x="66" y="317">Tempo</text>
+    <text x="66" y="376">Balance</text>
+    <text x="66" y="435">Rhythm</text>
+    <text x="66" y="494">Row</text>
+  </g>
+  <g class="note">
+    <text x="66" y="342">50–200 BPM</text>
+    <text x="66" y="401">Drums / percussion</text>
+    <text x="66" y="460">1 to 8 · bottom to top</text>
+    <text x="66" y="519">Low · 1 / high · 2</text>
+  </g>
+
+  <text class="caption" x="914" y="47" text-anchor="end">ELKA DRUMSTAR 64</text>
+
+  <!-- Right edge -->
+  <text class="caption" x="717" y="105">RIGHT EDGE</text>
+  <g transform="translate(717 120) scale(1 .94)">
+    <rect class="case" width="30" height="364" rx="6" fill="#ebe5d8"/>
+    <path class="highlight" d="M3 356V7q0-4 4-4h16"/>
+    <rect class="key" x="6" y="33" width="18" height="64" rx="2.4" fill="#e1dbce"/>
+    <rect class="key" x="6" y="265" width="18" height="64" rx="2.4" fill="#e1dbce"/>
+    <path class="highlight" d="M8.5 94V37q0-1.5 1.5-1.5h12m-13.5 291v-57q0-1.5 1.5-1.5h12"/>
+    <use xlink:href="#led-off" x="15" y="140"/>
+    <use xlink:href="#led-off" x="15" y="155"/>
+    <use xlink:href="#led-off" x="15" y="170"/>
+    <use xlink:href="#led-on" x="15" y="185"/>
+  </g>
+  <path class="leader" d="M747 181h17m-17 92h17m-17 126h17"/>
+  <text class="label" x="774" y="187">Play</text>
+  <text class="note" x="774" y="213">Start / stop</text>
+  <text class="label" x="774" y="279">Side LEDs</text>
+  <text class="note" x="774" y="305">Beat</text>
+  <text class="note" x="774" y="330">Intro / fill</text>
+  <text class="note" x="774" y="355">Row 2 / row 1</text>
+  <text class="label" x="774" y="405">Function</text>
+  <text class="note" x="774" y="431">Stopped · intro</text>
+  <text class="note" x="774" y="456">Playing · fill</text>
+  <text class="note" x="774" y="481">Hold · power off</text>
+
+  <!-- Bottom edge connections -->
+  <path class="leader" d="M497 500l-57 33v12m156-74l44 62v12"/>
+  <use xlink:href="#leader-dot" x="497" y="500"/>
+  <use xlink:href="#leader-dot" x="596" y="471"/>
+  <g text-anchor="middle">
+    <text class="label" x="440" y="570">USB-C</text>
+    <text class="note" x="440" y="595">MIDI clock + transport in</text>
+    <text class="label" x="640" y="570">Headphones</text>
+    <text class="note" x="640" y="595">Stereo out</text>
+  </g>
+
+  <path d="M30 614h884" stroke="#d9d6cd"/>
+  <text class="caption" x="30" y="638">TRACK BUTTONS</text>
+  <text class="note" x="914" y="638" text-anchor="end">Bright · selected / dim · also heard / blink · SP-66 arrangement</text>
+  <g class="id">
+    <text x="30" y="680">T1</text>
+    <text x="251" y="680">T2</text>
+    <text x="472" y="680">T3</text>
+    <text x="693" y="680">T4</text>
+  </g>
+  <g class="label">
+    <text x="66" y="680">Variation 1</text>
+    <text x="287" y="680">Variation 2</text>
+    <text x="508" y="680">Variation 3</text>
+    <text x="729" y="680">Variation 4</text>
+  </g>
+</svg>

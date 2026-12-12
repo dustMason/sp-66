@@ -59,7 +59,7 @@ The [score](mp7-rhythms.md), [resonators](mp7-tone.md) and
 the kick on the quijada pulse, even with quijada turned down. This models
 a measured dip of about 5%, or 11% when conga and cowbell coincide.
 
-## SP-1 build
+## Two-machine SP-1 build
 
 Only one instrument renders at a time. Both instruments initialize before
 playback. Switching on the downbeat clears the incoming resonators and
@@ -71,7 +71,7 @@ with balance, percussion and master volume at maximum. This covered every
 nonempty button combination in either bank at 200 BPM, plus combinations
 of 1, 2, 9 and 10 buttons at 50 and 120 BPM.
 
-The SP-1 image built with Zephyr 4.3.1 uses about 148 kB of flash and
+The earlier TR-66 and Mini Pops image built with Zephyr 4.3.1 used about 148 kB of flash and
 35 kB of RAM. An ARM emulator ran the compiled audio loop with all ten
-buttons in each bank at 200 BPM. The device's real-time budget, ADC,
-USB, shutdown and analog output still need verification on hardware.
+buttons in each bank at 200 BPM. See the [three-machine build](ds64-mix.md#sp-1)
+and [hardware test](../README.md#hardware-status-and-diagnostics) for current figures.

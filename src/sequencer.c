@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "sequencer.h"
 
 static unsigned score_bar(const Tr66Sequencer *seq)
@@ -58,7 +60,16 @@ static Tr66TriggerMask tr66_tick(Tr66Sequencer *seq)
 static void play_tick(Tr66Sequencer *seq)
 {
     uint32_t mask;
-    if (seq->engine == ENGINE_MP7) {
+    if (seq->engine == ENGINE_DS64) {
+        if (seq->intro)
+            mask = ds64_intro(seq->ds64_pattern, seq->tick);
+        else if (seq->fill)
+            mask = ds64_fill(seq->ds64_pattern, seq->bar, seq->tick);
+        else
+            mask = ds64_events(seq->ds64_pattern, seq->bar, seq->tick);
+        if (mask)
+            ds64_hit(&seq->star, mask);
+    } else if (seq->engine == ENGINE_MP7) {
         mask = mp7_layer_events(seq->mp7_patterns, seq->bar, seq->tick);
         if (mask != 0)
             mp7_hit(&seq->mini, mask);
@@ -82,15 +93,18 @@ enum { SWITCH_FRAMES = 96 };
 static void prepare_bar(Tr66Sequencer *seq)
 {
     seq->tick = 0;
+    seq->intro = false;
     if (seq->engine != seq->next_engine) {
         seq->engine = seq->next_engine;
         seq->bar = 0;
-        seq->fill_pending = false;
         /* Start the new instrument with clean resonators. Bring the old
          * output to zero over 2 ms without running both engines at once. */
         seq->switch_tail = seq->last_sample;
+        seq->side_tail = seq->last_side;
         seq->switch_frames = SWITCH_FRAMES;
-        if (seq->engine == ENGINE_MP7)
+        if (seq->engine == ENGINE_DS64)
+            ds64_reset(&seq->star);
+        else if (seq->engine == ENGINE_MP7)
             mp7_reset(&seq->mini);
         else
             tr66_reset(&seq->synth);
@@ -103,9 +117,14 @@ static void prepare_bar(Tr66Sequencer *seq)
         seq->bar_ticks = mp7_layer_ticks(seq->mp7_patterns);
         return;
     }
-    seq->selection = seq->next_selection;
     seq->fill = seq->fill_pending;
     seq->fill_pending = false;
+    if (seq->engine == ENGINE_DS64) {
+        seq->ds64_pattern = seq->next_ds64_pattern;
+        seq->bar_ticks = ds64_ticks(seq->ds64_pattern);
+        return;
+    }
+    seq->selection = seq->next_selection;
     seq->layer_count = 0;
     seq->bar_ticks = 4 * TR66_PPQN;
     /* Cowbell is the default RS tuning. The Bossa Nova button selects rim. */
@@ -120,7 +139,7 @@ static void prepare_bar(Tr66Sequencer *seq)
 static void advance_tick(Tr66Sequencer *seq)
 {
     if (++seq->tick == seq->bar_ticks) {
-        seq->bar = (seq->bar + 1) % TR66_SCORE_BARS;
+        seq->bar = seq->intro ? 0 : (seq->bar + 1) % TR66_SCORE_BARS;
         prepare_bar(seq);
     }
     play_tick(seq);
@@ -131,8 +150,17 @@ void tr66_seq_init(Tr66Sequencer *seq, unsigned rate, uint32_t seed)
     *seq = (Tr66Sequencer){0};
     tr66_init(&seq->synth, (float)rate, seed);
     mp7_init(&seq->mini, (float)rate, seed);
+    ds64_init(&seq->star, (float)rate, seed);
     seq->period = (uint64_t)rate * 60000;
     tr66_seq_tempo(seq, 120000);
+}
+
+static void queue_engine(Tr66Sequencer *seq, enum Engine engine)
+{
+    if (engine != seq->next_engine) {
+        seq->intro_armed = seq->fill_pending = false;
+        seq->next_engine = engine;
+    }
 }
 
 bool tr66_seq_select(Tr66Sequencer *seq, Tr66Selection selection)
@@ -156,7 +184,7 @@ bool tr66_seq_select_layers(Tr66Sequencer *seq, Tr66Selection selection, uint16_
     for (unsigned rhythm = TR66_WALTZ; rhythm <= TR66_RHYTHM_COUNT; ++rhythm)
         if ((rhythms & TR66_RHYTHM_BIT(rhythm)) && tr66_patterns[rhythm].ticks == 0)
             return false;
-    seq->next_engine = ENGINE_TR66;
+    queue_engine(seq, ENGINE_TR66);
     seq->next_selection = selection;
     seq->next_rhythms = rhythms;
     return true;
@@ -166,8 +194,17 @@ bool sp66_seq_minipops(Tr66Sequencer *seq, uint32_t patterns)
 {
     if (!patterns || (patterns >> MP7_PATTERN_COUNT))
         return false;
-    seq->next_engine = ENGINE_MP7;
+    queue_engine(seq, ENGINE_MP7);
     seq->next_mp7_patterns = patterns;
+    return true;
+}
+
+bool sp66_seq_drumstar(Tr66Sequencer *seq, unsigned pattern)
+{
+    if (pattern >= DS64_PATTERN_COUNT)
+        return false;
+    queue_engine(seq, ENGINE_DS64);
+    seq->next_ds64_pattern = pattern;
     return true;
 }
 
@@ -189,6 +226,8 @@ static void start_at(Tr66Sequencer *seq, unsigned tick)
     prepare_bar(seq);
     seq->bar = (tick / seq->bar_ticks) % TR66_SCORE_BARS;
     seq->tick = tick % seq->bar_ticks;
+    seq->intro = seq->engine == ENGINE_DS64 && seq->intro_armed && tick == 0;
+    seq->intro_armed = false;
     play_tick(seq);
 }
 
@@ -278,9 +317,10 @@ void tr66_seq_midi_event(Tr66Sequencer *seq, Tr66MidiEvent event, uint32_t now_m
     case TR66_MIDI_CONTINUE:
         if (seq->midi_follow && (seq->running || seq->midi_armed))
             break;
-        /* After a stopped instrument change, Continue starts the new
-         * phrase unless the host supplied an explicit song position. */
-        if ((!seq->midi_follow || seq->engine != seq->next_engine) && !seq->midi_seek) {
+        /* A new instrument or an armed intro starts at the top unless
+         * the host supplied an explicit song position. */
+        if (!seq->midi_seek &&
+            (!seq->midi_follow || seq->engine != seq->next_engine || seq->intro_armed)) {
             seq->midi_seek = true;
             seq->midi_position = 0;
         }
@@ -306,31 +346,47 @@ void tr66_seq_fill(Tr66Sequencer *seq)
 {
     if (seq->running)
         seq->fill_pending = true;
+    else if (seq->next_engine == ENGINE_DS64)
+        seq->intro_armed = !seq->intro_armed;
 }
 
-static void render_active(Tr66Sequencer *seq, float *output, size_t frames)
+static void render_active(Tr66Sequencer *seq, float *output, float *side, size_t frames)
 {
     if (!frames)
         return;
-    if (seq->engine == ENGINE_MP7)
+    if (seq->engine == ENGINE_DS64) {
+        ds64_render(&seq->star, output, side, frames);
+        /* Match the other machines' output level before the master gain. */
+        for (size_t i = 0; i < frames; ++i) {
+            output[i] *= 2.5f;
+            if (side)
+                side[i] *= 2.5f;
+        }
+    } else if (seq->engine == ENGINE_MP7)
         mp7_render(&seq->mini, output, frames);
     else
         tr66_render(&seq->synth, output, frames);
+    if (side && seq->engine != ENGINE_DS64)
+        memset(side, 0, frames * sizeof(*side));
     for (size_t i = 0; seq->switch_frames && i < frames; ++i) {
-        output[i] += seq->switch_tail * ((float)seq->switch_frames / SWITCH_FRAMES);
+        float g = (float)seq->switch_frames / SWITCH_FRAMES;
+        output[i] += seq->switch_tail * g;
+        if (side)
+            side[i] += seq->side_tail * g;
         --seq->switch_frames;
     }
     seq->last_sample = output[frames - 1];
+    seq->last_side = side ? side[frames - 1] : 0.f;
 }
 
-void tr66_seq_render(Tr66Sequencer *seq, float *output, size_t frames)
+void sp66_seq_render(Tr66Sequencer *seq, float *output, float *side, size_t frames)
 {
     if (!seq->running) {
-        render_active(seq, output, frames);
+        render_active(seq, output, side, frames);
         return;
     }
     if (seq->midi_follow) {
-        render_active(seq, output, frames);
+        render_active(seq, output, side, frames);
         seq->frame += frames;
         return;
     }
@@ -343,10 +399,17 @@ void tr66_seq_render(Tr66Sequencer *seq, float *output, size_t frames)
         size_t span = (size_t)((distance + seq->increment - 1) / seq->increment);
         if (span > frames)
             span = frames;
-        render_active(seq, output, span);
+        render_active(seq, output, side, span);
         seq->phase += (uint64_t)span * seq->increment;
         seq->frame += span;
         output += span;
+        if (side)
+            side += span;
         frames -= span;
     }
+}
+
+void tr66_seq_render(Tr66Sequencer *seq, float *output, size_t frames)
+{
+    sp66_seq_render(seq, output, NULL, frames);
 }

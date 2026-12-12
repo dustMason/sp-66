@@ -1,13 +1,19 @@
 # SP-66
 
-Two drum machines for the Teenage Engineering SP-1. Flick the left rocker
-**up for Korg Mini Pops 7** (20 rhythms) or **down for Roland TR-66** (27).
-Both synthesize every voice in C at 48 kHz. The firmware contains no samples.
-It sends the mono mix to the headphone and speaker codecs.
+Three drum machines for the Teenage Engineering SP-1. Flick the left rocker
+**up** to step through the row below. Flick **down** to step back.
+
+**Roland TR-66** (27 presets) → **Korg Mini Pops 7** (20) → **Elka Drumstar 64** (64).
+
+Every sound is synthesized in C. The Drumstar builds its sounds in RAM
+at startup and plays in stereo through the headphone jack. The speaker
+gets the mono mix. The output runs at 48 kHz. No recordings or sample ROMs
+are bundled.
 
 **Fader 1 always sets tempo** from 50 to 200 BPM. Play, volume, USB MIDI
-clock and Function shutdown work the same way on both machines. SP-66
-starts on TR-66. During playback the LEDs blink until the next downbeat,
+clock and Function shutdown work the same way on all three machines. SP-66
+starts stopped on TR-66 at **full master volume**. Press Volume − before
+Play to start quieter. During playback the LEDs blink until the next downbeat,
 when the new machine starts its first bar without resetting the clock.
 While stopped, the selection takes effect on Play or MIDI transport.
 The buttons keep their settings when you switch back. The faders follow
@@ -19,12 +25,45 @@ their physical positions.
 make test render
 work/build/tr66-render work/mini-pops.wav mp7 beguine+slow-rock qt 117 4
 work/build/tr66-render work/sp-66-demo.wav bossa-nova rock-6 auto 120 4
+work/build/tr66-render work/disco.wav ds64 disco-4 intro 120 5
 ```
 
-The first command plays two Mini Pops buttons together with quijada and
+The first render plays two Mini Pops buttons together with quijada and
 tambourine. Use any combination of `q`, `g`, `t`, or use `off` for the
 base pattern. The second renders four bars of Bossa Nova layered with Rock 6, alternating between
 the A and B phrases at 120 BPM, with one second for the final hits to ring out.[^reports]
+The third plays the Drumstar intro followed by four bars of Disco 4 in stereo.
+Use `off` for the groove alone or `fill` to replace the second bar with a fill.
+
+## Drumstar 64 controls
+
+[![Elka Drumstar 64 controls on the SP-1](docs/sp1-drumstar.svg)](docs/sp1-drumstar.svg)
+
+For **Disco 4**, flick up twice from TR-66. Set Fader 2 in the middle,
+Fader 3 about a third up and Fader 4 at the top. Tap T4 and press Play.
+Tap Function during playback to hear a fill on the next bar.
+
+| Control | Drumstar 64 action |
+| --- | --- |
+| Fader 1 | Tempo from 50 to 200 BPM, or follow incoming USB MIDI clock |
+| Fader 2 | Drums at the bottom, full kit in the middle, cymbals and small percussion at the top. The kick stays at both ends |
+| Fader 3 | Rhythm button 1 through 8, bottom to top |
+| Fader 4 | Lower half selects row 1, upper half selects row 2 |
+| T1–T4 | Select variation 1–4. The default is 2 |
+| Function | When stopped, tap to arm or cancel a one-bar intro. While playing, tap for a one-bar fill. Hold for shutdown |
+| Side LEDs | From Function toward Play, row 1, row 2, intro or fill, beat |
+
+| Fader 3 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Row 1 | Waltz | Tango | March | Swing Fox | Boogie | Swing Rock | Slow Rock | Blues Rock |
+| Row 2 | Funk | 16 Beat | Disco | Beguine/Rhumba | Cha-Cha | Latin | Bossa Nova | Samba |
+
+**43 variations** are transcriptions from hardware recordings, some partial.
+**21 are SP-66 arrangements** of unheard variations. A bright track LED
+shows your selection. It briefly blinks once a second for an SP-66 arrangement.
+The remaining LEDs are dim for transcriptions and dark for arrangements.
+See the [preset and fill guide](docs/ds64-rhythms.md) and
+[sound comparisons](docs/ds64-mix.md).
 
 ## Mini Pops 7 controls
 
@@ -50,8 +89,7 @@ parts into triplets.
 
 See the [rhythm evidence](docs/mp7-rhythms.md), [resonator measurements](docs/mp7-tone.md),
 [noise measurements](docs/mp7-noise.md) and [whole-machine comparison](docs/mp7-mix.md).
-The two-engine firmware has been built and tested on the host. The earlier
-SP-1 hardware run below predates Mini Pops.
+The November SP-1 hardware run below predates Mini Pops.
 
 ## TR-66 controls
 
@@ -164,13 +202,13 @@ TR66_RENDER_BALANCE=0.3198 python3 tools/compare_reverb.py --report work/reverb-
 For SP-1, use Zephyr 4.3.1, the SDK 0.17.4 ARM toolchain, and the `cmsis`,
 `cmsis_6` and `hal_nordic` modules pinned by the Zephyr manifest. From a
 configured west workspace, with the Zephyr Python dependencies and DTC
-available, set `tr66_project` to this project directory and run:
+available, set `tr66_project` to this project directory.
 
 ```sh
-west build -b stem_player -d "$tr66_project/work/sp1-build" "$tr66_project/firmware" -- -DBOARD_ROOT="$tr66_project/firmware"
+west build -b stem_player -d "$tr66_project/work/sp1-ds64" "$tr66_project/firmware" -- -DBOARD_ROOT="$tr66_project/firmware"
 ```
 
-The development image is `work/sp1-build/zephyr/tr66-sp1.bin`, linked at
+The development image is `work/sp1-ds64/zephyr/tr66-sp1.bin`, linked at
 `0x20000` for the SP-1 application slot. Board and codec sources are credited
 in [firmware/NOTICE](firmware/NOTICE). The build exposes startup and runtime
 diagnostics over USB serial and in a RAM struct for SWD inspection. See the
@@ -193,7 +231,9 @@ and transport send to the **SP-66** MIDI port, then start the host. SP-66
 follows the host at 24 pulses per quarter note. MIDI Start plays the first
 step on the next clock, Stop holds the current place, and Continue resumes
 on the next clock. A Song Position Pointer sent while stopped seeks to that
-sixteenth-note position in the selected rhythm on Continue.
+sixteenth-note position in the selected rhythm on Continue. Changing machines
+or arming a Drumstar intro while stopped makes Continue start from the
+beginning unless the host sends a position. A nonzero position skips the intro.
 
 For a host that sends only clock, press Play while clocks are arriving to
 start at the next pulse. Play can also stop the rhythm locally. The tempo
@@ -201,6 +241,21 @@ fader sets the tempo for standalone play. If the clock is silent for half a
 second, the rhythm stops and Play can start standalone again.
 
 ## Hardware status and diagnostics
+
+On 2026-12-12 the full-volume, three-machine image booted on an SP-1.
+The serial log showed sound generation at 1 and 2 seconds and working
+codecs and controls at 3 seconds. macOS listed **SP-66** as a MIDI
+destination. At 178 seconds, just before USB disconnected, the device
+reported 15,587 scan attempts and 131,717 audio blocks. Five ADC timeouts
+recovered. The peak render time was 65,837 of 85,333 available cycles.
+No overruns, I2S write errors or fatal faults were reported. This was
+a startup and idle test. Analog sound, live MIDI timing and sustained
+playback on all three machines still need a hardware check.
+
+The tested application is 190,540 bytes. Its SHA-256 is
+`33854b0fa193f60d49e12f8fed697dae6796daff6ddfcccc5255cd49f0a073f2`.
+
+### Earlier TR-66 recovery tests
 
 The first hardware test of commit `8c8792a` completed the bootloader's write
 and finalization steps, but left Track 1 lit with no response to Function.
@@ -224,6 +279,8 @@ were recorded. Sound, buttons, faders and Function shutdown were checked on
 the device. Shutdown reached stage 9 and extinguished the LEDs with USB
 connected. This is a short functional test, not an extended stability run.
 
+### Reading the device
+
 The development firmware presents MIDI and a diagnostic serial interface
 under **SP-66**. Open its serial port at 115200 baud with DTR asserted for
 one status line per second. The device starts independently of the host
@@ -241,21 +298,23 @@ across the bootloader still needs verification.
 
 | Stage | Last startup milestone |
 | --- | --- |
-| 1 | Initializing the synthesis engine |
+| 1 | Watchdog setup attempted and cycle counter starting |
 | 2 | Initializing controls and LEDs |
+| 7 | Synthesizing the Drumstar sounds in RAM |
 | 3 | Attempting codec power-on and I2S startup |
 | 4 | I2S primed and waiting for codec configuration |
-| 5 | Codecs ready; control scanning scheduled |
+| 5 | Codecs ready and control scanning scheduled |
 | 6 | Stopping background work |
-| 8 | Startup or audio error; awaiting Function shutdown |
+| 8 | Startup or audio error, awaiting Function shutdown |
 | 9 | Shutdown idle loop |
 
 Scan phases 10–15 identify the ADC input being read (track buttons, side
 buttons, then faders 1–4). Phase 20 is input decoding, 30–37 an LED update,
 40 LEDs updated, 50 jack detection, and 60–61 scheduling the next scan.
 
-The side LED nearest Function lights during app startup, so it is
-distinguishable from the bootloader's solid Track 1 LED. The audio loop
+The side LEDs animate during sound generation. The firmware services
+the watchdog and checks for Function shutdown throughout this stage.
+The bootloader lights Track 1 steadily. The audio loop
 stops waiting after 2.5 seconds for codec setup or 500 ms without a
 successful I2S write after setup. Either timeout reports `-110`. On
 failure the side row flashes, the codecs are powered down, charging

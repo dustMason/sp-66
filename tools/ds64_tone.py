@@ -1,0 +1,177 @@
+"""Fit pitched percussion in a local decode of the Drumstar hardware demo.
+See docs/ds64-mix.md. Audio stays outside the firmware.
+"""
+
+import argparse
+from pathlib import Path
+
+import numpy as np
+from scipy import optimize
+from ds64_refs import CUES, capture, read
+from ds64_noise import spectrum
+
+COUNTS = dict(
+    kick=54, high=50, mid=45, low=82, cow=60, rim=48, block=78, clave=38, bell=32, low_bell=32
+)
+
+
+# Search for the most energetic local Fourier component, then release the
+# frequency and the length on each side of its peak for a nonlinear fit.
+def candidate(y, top=False):
+    score = 0.0
+    for half in [32, 96, 288, 864, 2592, 7776, 23328]:
+        if half >= 2 * len(y):
+            break
+        window = np.exp(-4.5 * (np.arange(-half, half) / half) ** 2)
+        stride = half // 2
+        slices = np.lib.stride_tricks.sliding_window_view(np.pad(y, half), 2 * half)[::stride]
+        power = abs(np.fft.rfft(slices * window, n=4 * half)) / np.sqrt(half)
+        power[:, 0] = 0
+        frequencies = 12 * np.arange(power.shape[1]) / half
+        power[:, frequencies > 16] = 0
+        if top:
+            power *= np.minimum(1.0, (frequencies / 9) ** 1.15)
+        power[:, half:] = 0
+        i, j = np.unravel_index(power.argmax(), power.shape)
+        if power[i, j] > score:
+            score = power[i, j]
+            start = [i * stride / 48, half / 144, half / 144, 12 * j / half]
+    return start
+
+
+def mode(t, y, start):
+    peak, attack, decay, freq = start[:4]
+    size = (attack + decay) / 2
+    # Use dimensionless coordinates so the solver takes sensible steps at
+    # both ends of the audio band. Restrict leakage across the hit boundary.
+    scale = np.array([size, size, size, 0.16 / size])
+    norm = np.dot(y, y)
+
+    def loss(x, final=False):
+        center, rise, fall, khz = x * scale
+        delta = t - center
+        w = np.where(delta < 0, rise, fall)
+        z = delta / w
+        env = np.exp(-0.5 * z * z)
+        angle = 2 * np.pi * khz * t
+        c, s = env * np.cos(angle), env * np.sin(angle)
+        # Variable projection. Amplitude and phase are linear in quadrature.
+        cc, cs, ss = np.dot(c, c), np.dot(c, s), np.dot(s, s)
+        a, b = np.linalg.solve(
+            [[cc + 0.0001, cs], [cs, ss + 0.0001]], [np.dot(y, c), np.dot(y, s)]
+        )
+        model = a * c + b * s
+        if final:
+            return [center, rise, fall, khz, a, b], model
+        r = model - y
+        e = r * model * z / w
+        ga = np.dot(e, np.minimum(z, 0))
+        gb = np.dot(e, np.maximum(z, 0))
+        grad = np.array([e.sum(), ga, gb, 2 * np.pi * np.dot(r * delta, b * c - a * s)])
+        return np.dot(r, r) / norm, grad * scale * (2 / norm)
+
+    bounds = np.array([[0, t[-1]], [0.12, t[-1]], [0.12, t[-1]], [0.033, 12]])
+    result = optimize.minimize(
+        loss,
+        start[:4] / scale,
+        method="L-BFGS-B",
+        bounds=bounds / scale[:, None],
+        jac=True,
+        options={"maxiter": 40},
+    )
+    return loss(result.x, final=True)
+
+
+def fit(ys, count):
+    x = ys.mean(axis=0)
+    r = x.copy()
+    t = np.arange(len(x)) / 48
+    params, modes = [], []
+    for i in range(1, count + 1):
+        p, y = mode(t, r, candidate(r, top=i > (count * 0.80)))
+        params.append(p)
+        modes.append(y)
+        r -= y
+        if i in (4, 8, 16, 32, count):
+            # Revisit existing modes in the presence of their neighbors.
+            for j in range(i):
+                r += modes[j]
+                params[j], modes[j] = mode(t, r, params[j])
+                r -= modes[j]
+    return tune(np.array(params), np.array(modes), ys)
+
+
+def tune(params, C, ys):
+    """Restore faint upper partials that lose energy when attacks are averaged."""
+    n = len(ys[0])
+    spec, resp = spectrum(n, 2048)
+    A = np.mean([spec(y)[1] for y in ys], 0)
+    eps = A.max() * 2e-8
+    X = np.sqrt(A + eps)
+    weight = np.maximum(A / A.max(), 0.001) ** (-0.45)
+    norm = np.sum(A * weight)
+    weight /= norm
+    strength = np.sum(C * C, 1)
+    reg = 1.5 * strength / strength.sum()
+
+    def loss(q):
+        z = np.einsum("i,ij->j", q, C)
+        F, B = spec(z)
+        Y = np.sqrt(B + eps)
+        r = Y - X
+        grad = resp(F, r * weight / Y)
+        d = np.einsum("ij,j->i", C, grad) + 2.0 * reg * (q - 1.0)
+        return (r**2 * weight).sum() + sum(reg * (q - 1.0) ** 2), d
+
+    fit = optimize.minimize(
+        loss,
+        np.ones(len(C)),
+        method="L-BFGS-B",
+        jac=True,
+        bounds=[(0.8, 2.5)] * len(C),
+        options={"ftol": 1e-10, "gtol": 1e-8},
+    )
+    if not np.isfinite(fit.fun) or fit.fun > loss(np.ones(len(C)))[0]:
+        raise ValueError("Pitched fit diverged")
+    scale = fit.x
+    params[:, 4:] *= scale[:, None]
+    return params, np.einsum("i,ij->j", scale, C)
+
+
+def write_patch(audio, path):
+    """Store partial frequencies in Hz and times in ms."""
+    text = [
+        "/* Asymmetric Gaussian partials. Generated by tools/ds64_tone.py. */",
+        "static const Partial partials[] = {",
+    ]
+    meta = {}
+    first = frames = 0
+    for name, count in COUNTS.items():
+        y = capture(audio, name)
+        p, _ = fit(y, count)
+        print(f"{name:<6} {len(p)} partials")
+        duration = CUES[name][0]
+        text.append(f"    /* {name} */")
+        for c, r, d, f, a, b in p:
+            # Compensate for interpolation during 36 to 48 kHz conversion.
+            g = 1 / np.sinc(f / 36) ** 2
+            row = f"{f*1000:.3f}f, {c:.3f}f, {r:.3f}f, {d:.3f}f, {a*g:.6f}f, {b*g:.6f}f"
+            text.append("    {" + row + "},")
+        meta[name] = f"{first}, {count}, {frames}, {36*duration}"
+        first += count
+        frames += 36 * duration + 1  # sentinel for interpolation
+
+    meta["tom"] = meta["low"]
+    text.extend(["};", "", "static const Patch patches[DS64_TONE_COUNT] = {"])
+    for name, params in meta.items():
+        text.append("    {DS64_" + name.upper() + ", " + params + "},")
+    text.extend(["};", f"enum {{ WAVE_FRAMES = {frames} }};", ""])
+    Path(path).write_text("\n".join(text))
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("wav", type=Path)
+    cli.add_argument("patches", type=Path)
+    args = cli.parse_args()
+    write_patch(read(args.wav), args.patches)

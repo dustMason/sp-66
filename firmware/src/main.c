@@ -57,6 +57,7 @@ static atomic_t power_idle;
 static uint8_t prior_leds[8];
 static float pcm_gain;
 static float mono[FRAMES];
+static float side[FRAMES], stereo_width;
 
 /* Inspect over SWD if available. Kept in RAM and accumulated per session. */
 volatile struct {
@@ -248,6 +249,19 @@ static void set_leds(unsigned mask)
     tr66_sp1_diagnostics.scan_phase = 40;
 }
 
+/* Called between tiles, before the ADC worker or the audio stream starts. */
+static bool service_synthesis(void)
+{
+    static unsigned tiles;
+    sp1_feed_watchdog();
+    if (tiles % 8 == 0)
+        set_leds(3u << (8 + 2 * ((tiles / 8) % 4)));
+    ++tiles;
+    /* Let USB and diagnostics run even when the main thread is busy. */
+    k_msleep(1);
+    return !atomic_get(&power_requested);
+}
+
 static void scan_controls(struct k_work *work)
 {
     ++tr66_sp1_diagnostics.scans;
@@ -315,9 +329,27 @@ static int begin_stream(void)
     return i2s_trigger(i2s, I2S_DIR_TX, I2S_TRIGGER_START);
 }
 
-static void fill_audio(int16_t *stereo)
+/* Keep the complete timed block callable in the ARM build for profiling. */
+static __noinline void fill_audio(int16_t *stereo)
 {
     float target = tr66_line_gain * volume_gains[controls.volume];
+    if (seq.engine == ENGINE_DS64 || seq.next_engine == ENGINE_DS64 ||
+        (seq.switch_frames && seq.side_tail != 0.f)) {
+        /* The speaker takes only the left lane. Fade to the mono sum as
+         * the jack changes state. No I2C transactions on the audio thread. */
+        float width = sp1_headphones() ? 1.f : 0.f;
+        sp66_seq_render(&seq, mono, side, FRAMES);
+        for (unsigned i = 0; i < FRAMES; ++i) {
+            pcm_gain += 0.0026f * (target - pcm_gain);
+            stereo_width += 0.0026f * (width - stereo_width);
+            float d = side[i] * stereo_width;
+            float l = (mono[i] + d) * pcm_gain;
+            float r = (mono[i] - d) * pcm_gain;
+            stereo[2 * i] = (int16_t)(32767.f * CLAMP(l, -1.f, 1.f));
+            stereo[2 * i + 1] = (int16_t)(32767.f * CLAMP(r, -1.f, 1.f));
+        }
+        return;
+    }
     tr66_seq_render(&seq, mono, FRAMES);
     for (unsigned i = 0; i < FRAMES; ++i) {
         pcm_gain += 0.0026f * (target - pcm_gain);
@@ -469,8 +501,6 @@ int main(void)
             wdt_setup(watchdog, 0);
     }
     tr66_sp1_diagnostics.stage = 1;
-    tr66_seq_init(&seq, RATE, UINT32_C(14293));
-    tr66_controls_init(&controls);
     DCB->DEMCR |= DCB_DEMCR_TRCENA_Msk;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 
@@ -479,6 +509,17 @@ int main(void)
     if (rc == 0)
         rc = init_controls();
     if (rc == 0) {
+        tr66_sp1_diagnostics.stage = 7;
+        if (!ds64_tone_prepare(service_synthesis) || !ds64_noise_prepare(service_synthesis)) {
+            /* Codecs and I2S are still off. Leave charging enabled. */
+            set_leds(0);
+            idle_until_wake();
+            return 0;
+        }
+        set_leds(3u << 8);
+        sp1_feed_watchdog();
+        tr66_seq_init(&seq, RATE, UINT32_C(14293));
+        tr66_controls_init(&controls);
         tr66_sp1_diagnostics.stage = 3;
         rc = gpio_pin_set(gpio0, CHARGE_ENABLE_PIN, 1); /* disable charging while playing */
     }

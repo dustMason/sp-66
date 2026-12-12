@@ -8,6 +8,10 @@ target_sources(app PRIVATE
     src/codecs.c
     src/usb_midi.c
     ../src/controls.c
+    ../src/ds64.c
+    ../src/ds64_patterns.c
+    ../src/ds64_tone.c
+    ../src/ds64_noise.c
     ../src/midi.c
     ../src/mp7.c
     ../src/mp7_patterns.c

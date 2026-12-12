@@ -23,6 +23,7 @@ typedef struct {
     Tr66Selection request;
     uint16_t mp7_pins;      /* ten physical preset buttons, shared by both banks */
     uint8_t mp7_slot, mp7_bank, mp7_held;
+    uint8_t ds64_slot, ds64_row, ds64_variation;
     float mp7_levels[MP7_EXTRAS];
     unsigned rhythm_slot, variation_slot, bank, volume;
     Tr66KeyDebounce track, side;

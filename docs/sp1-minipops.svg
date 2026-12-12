@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="944" height="710" viewBox="0 0 944 710"
      role="img" aria-labelledby="title description">
-  <title id="title">SP-66 control map for the Teenage Engineering SP-1</title>
-  <desc id="description">SP-1 controls for Mini Pops 7. Press the rocker up for
-    Mini Pops and down for TR-66. Faders set tempo, cymbal and hi-hat level,
+  <title id="title">Korg Mini Pops 7 controls on the Teenage Engineering SP-1</title>
+  <desc id="description">SP-1 controls for Mini Pops 7. From Mini Pops, flick up for
+    Drumstar or down for TR-66. Faders set tempo, cymbal and hi-hat level,
     one of ten rhythm buttons, and the levels of the three extra voices.
     Tap T1, T2 or T3 to hold the quijada, guiro or tambourine at its current
     level or let it follow Fader 4 again. T4 changes rhythm bank. Function
     plus T4 pins or unpins a button. Function alone clears all pins.
-    Hold Function to shut down. Play, volume and USB MIDI work in both engines.</desc>
+    Hold Function to shut down. Play, volume and USB MIDI work in all engines.</desc>
 
   <style>
     .case, .key, .socket, .detail, .highlight, .leader, .guide {
@@ -156,7 +156,7 @@
   <path class="leader" d="M215 167h11v70h40"/>
   <use xlink:href="#leader-dot" x="266" y="237"/>
   <text class="label" x="30" y="175">Engine rocker</text>
-  <text class="note" x="30" y="202">Up · Mini Pops 7</text>
+  <text class="note" x="30" y="202">Up · Drumstar 64</text>
   <text class="note" x="30" y="228">Down · TR-66</text>
   <text class="note" x="30" y="254">Swap on next bar</text>
 

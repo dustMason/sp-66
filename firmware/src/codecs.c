@@ -6,6 +6,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/i2c.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
 
 #define TAS2505_ADDR 0x18u
 #define CS42L42_ADDR 0x48u
@@ -16,6 +17,12 @@ static const struct device *const gpio = DEVICE_DT_GET(DT_NODELABEL(gpio0));
 static bool speaker_on;
 static bool last_wanted;
 static unsigned stable_reads;
+static atomic_t headphones;
+
+bool sp1_headphones(void)
+{
+    return atomic_get(&headphones) != 0;
+}
 
 void sp1_feed_watchdog(void)
 {
@@ -184,6 +191,7 @@ int sp1_codecs_power_on(void)
 
 int sp1_codecs_start(void)
 {
+    atomic_set(&headphones, 0);
     speaker_on = false;
     stable_reads = 0;
     /* BCLK exists now. Start the amp's PLL, then the frame clock master. */
@@ -218,4 +226,6 @@ void sp1_codecs_poll_jack(void)
             speaker_on = want_speaker;
         tas_wr(0x00, 0x00);
     }
+    if (stable_reads == 3)
+        atomic_set(&headphones, !want_speaker && !speaker_on);
 }

@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="944" height="710" viewBox="0 0 944 710"
      role="img" aria-labelledby="title description">
-  <title id="title">SP-66 control map for the Teenage Engineering SP-1</title>
+  <title id="title">Roland TR-66 controls on the Teenage Engineering SP-1</title>
   <desc id="description">An angled SP-1 line drawing with top and right edge
     views. Faders 1 through 4 set tempo, bass and treble balance, base rhythm,
     and a preset in the selected variation bank. Track buttons 1 through 3
     select Rock, 2 Beat, or 4 Beat. Track 4 toggles that variation. Hold Function
     and tap Track 4 to pin or unpin the selected base rhythm. The LEDs above
     the track buttons show the bank and variation status. Flick the left rocker up for Mini Pops 7
-    or down for TR-66. Hold Function and press the rocker up toward B or down toward A to move through A, Auto and B. Auto
+    and up again for Drumstar 64. Down steps back. Hold Function and press the rocker up toward B or down toward A to move through A, Auto and B. Auto
     plays A then B. The top buttons adjust the master volume. On the right edge
     Play starts or stops playback, the four LEDs show the arrangement and bar
     position, and Function queues a fill with a tap or shuts down with a hold.
@@ -162,7 +162,7 @@
   <use xlink:href="#leader-dot" x="266" y="237"/>
   <text class="label" x="30" y="175">Engine rocker</text>
   <text class="note" x="30" y="202">Up · Mini Pops 7</text>
-  <text class="note" x="30" y="228">Down · TR-66</text>
+  <text class="note" x="30" y="228">Up twice · Drumstar</text>
   <text class="note" x="30" y="254">Fn + rocker · Arrange</text>
 
   <g class="id">

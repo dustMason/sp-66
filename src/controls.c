@@ -36,7 +36,8 @@ static bool available(enum Tr66PatternId id)
 
 void tr66_controls_init(Tr66Controls *controls)
 {
-    *controls = (Tr66Controls){.request.arrange = TR66_ARRANGE_AUTO, .volume = 7};
+    *controls = (Tr66Controls){.request.arrange = TR66_ARRANGE_AUTO,
+                               .volume = VOLUME_STEPS - 1, .ds64_variation = 1};
 }
 
 static void roland(Tr66Controls *controls, Tr66Sequencer *seq, Tr66Input input,
@@ -101,6 +102,17 @@ static void minipops(Tr66Controls *c, Tr66Sequencer *seq, Tr66Input input,
     sp66_seq_minipops(seq, buttons << (10 * c->mp7_bank));
 }
 
+static void drumstar(Tr66Controls *c, Tr66Sequencer *seq, Tr66Input input,
+                     enum Tr66ControlKey track, bool settled)
+{
+    c->ds64_slot = slot(input.fader[2], 8, c->ds64_slot, settled);
+    c->ds64_row = slot(input.fader[3], 2, c->ds64_row, settled);
+    if (track >= TR66_KEY_T1 && track <= TR66_KEY_T4)
+        c->ds64_variation = track - TR66_KEY_T1;
+    ds64_balance(&seq->star, input.fader[1] / 4095.0f);
+    sp66_seq_drumstar(seq, 4 * (8 * c->ds64_row + c->ds64_slot) + c->ds64_variation);
+}
+
 bool tr66_controls_scan(Tr66Controls *c, Tr66Sequencer *seq, Tr66Input input)
 {
     enum Tr66ControlKey track = press(&c->track, input.track);
@@ -108,7 +120,10 @@ bool tr66_controls_scan(Tr66Controls *c, Tr66Sequencer *seq, Tr66Input input)
     enum Engine engine = seq->next_engine;
     if (side == TR66_KEY_A || side == TR66_KEY_B) {
         if (!input.fn) {
-            engine = side == TR66_KEY_A ? ENGINE_TR66 : ENGINE_MP7;
+            if (side == TR66_KEY_A && engine > ENGINE_TR66)
+                --engine;
+            if (side == TR66_KEY_B && engine < ENGINE_DS64)
+                ++engine;
         } else {
             c->fn_chord = true;
             if (engine == ENGINE_TR66) {
@@ -127,7 +142,11 @@ bool tr66_controls_scan(Tr66Controls *c, Tr66Sequencer *seq, Tr66Input input)
 
     const bool tap = !input.fn && !c->fn_chord && c->fn_scans >= 3 && c->fn_scans < POWER_SCANS;
     const bool settled = c->initialized && engine == seq->next_engine;
-    if (engine == ENGINE_MP7) {
+    if (engine == ENGINE_DS64) {
+        drumstar(c, seq, input, track, settled);
+        if (tap)
+            tr66_seq_fill(seq);
+    } else if (engine == ENGINE_MP7) {
         if (tap)
             c->mp7_pins = 0;
         minipops(c, seq, input, track, settled);
@@ -152,6 +171,24 @@ unsigned sp66_controls_leds(const Tr66Controls *controls, const Tr66Sequencer *s
     bool pending = seq->running && seq->next_engine != seq->engine;
     if (pending && now_ms % 250 < 125)
         return 0;
+    if (seq->next_engine == ENGINE_DS64) {
+        /* Bright = selected, dim = also heard on hardware, dark = inferred.
+         * An inferred selection briefly goes dark once a second. */
+        unsigned state = 0, first = seq->next_ds64_pattern & ~3u;
+        for (unsigned v = 0; v < 4; ++v) {
+            unsigned light = ds64_observed(first + v) ? 1u : 0u;
+            if (v == controls->ds64_variation && (light || now_ms % 1000 < 875))
+                light = 3;
+            state |= light << (2 * v);
+        }
+        state |= 2u << (8 + controls->ds64_row * 2);
+        if (seq->intro_armed || seq->fill_pending || (seq->running && !pending &&
+                                                     (seq->intro || seq->fill)))
+            state |= 3u << 12;
+        if (seq->running && !pending && seq->tick % TR66_PPQN < 5)
+            state |= (seq->tick == 0 ? 3u : 2u) << 14;
+        return state;
+    }
     if (seq->next_engine == ENGINE_MP7) {
         unsigned state = 0;
         for (unsigned i = 0; i < MP7_EXTRAS; ++i)
