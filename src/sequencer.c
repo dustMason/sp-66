@@ -39,7 +39,7 @@ static Tr66TriggerMask pattern_voices(const Tr66Sequencer *seq, Tr66Layer *layer
     return voices;
 }
 
-static void play_tick(Tr66Sequencer *seq)
+static Tr66TriggerMask tr66_tick(Tr66Sequencer *seq)
 {
     const unsigned bar = score_bar(seq);
     /* A coincident trigger fires each voice circuit once. */
@@ -50,11 +50,23 @@ static void play_tick(Tr66Sequencer *seq)
     const Tr66TriggerMask shared_rs = (1u << TR66_RIM) | (1u << TR66_COWBELL);
     if (mask & shared_rs)
         mask = (mask & ~shared_rs) | (1u << (seq->rim_selected ? TR66_RIM : TR66_COWBELL));
-    if (mask != 0) {
+    if (mask != 0)
         tr66_hit(&seq->synth, mask);
-        if (seq->listener != NULL)
-            seq->listener(seq->listener_context, seq->frame, mask);
+    return mask;
+}
+
+static void play_tick(Tr66Sequencer *seq)
+{
+    uint32_t mask;
+    if (seq->engine == ENGINE_MP7) {
+        mask = mp7_layer_events(seq->mp7_patterns, seq->bar, seq->tick);
+        if (mask != 0)
+            mp7_hit(&seq->mini, mask);
+    } else {
+        mask = tr66_tick(seq);
     }
+    if (mask && seq->listener)
+        seq->listener(seq->listener_context, seq->frame, mask);
 }
 
 static void add_layer(Tr66Sequencer *seq, enum Tr66PatternId pattern)
@@ -65,9 +77,32 @@ static void add_layer(Tr66Sequencer *seq, enum Tr66PatternId pattern)
         seq->bar_ticks = tr66_patterns[pattern].ticks;
 }
 
+enum { SWITCH_FRAMES = 96 };
+
 static void prepare_bar(Tr66Sequencer *seq)
 {
     seq->tick = 0;
+    if (seq->engine != seq->next_engine) {
+        seq->engine = seq->next_engine;
+        seq->bar = 0;
+        seq->fill_pending = false;
+        /* Start the new instrument with clean resonators. Bring the old
+         * output to zero over 2 ms without running both engines at once. */
+        seq->switch_tail = seq->last_sample;
+        seq->switch_frames = SWITCH_FRAMES;
+        if (seq->engine == ENGINE_MP7)
+            mp7_reset(&seq->mini);
+        else
+            tr66_reset(&seq->synth);
+    }
+    if (seq->engine == ENGINE_MP7) {
+        seq->fill = seq->fill_pending = false;
+        if (seq->mp7_patterns != seq->next_mp7_patterns)
+            mp7_hit(&seq->mini, MP7_GUIRO_OFF);
+        seq->mp7_patterns = seq->next_mp7_patterns;
+        seq->bar_ticks = mp7_layer_ticks(seq->mp7_patterns);
+        return;
+    }
     seq->selection = seq->next_selection;
     seq->fill = seq->fill_pending;
     seq->fill_pending = false;
@@ -95,6 +130,7 @@ void tr66_seq_init(Tr66Sequencer *seq, unsigned rate, uint32_t seed)
 {
     *seq = (Tr66Sequencer){0};
     tr66_init(&seq->synth, (float)rate, seed);
+    mp7_init(&seq->mini, (float)rate, seed);
     seq->period = (uint64_t)rate * 60000;
     tr66_seq_tempo(seq, 120000);
 }
@@ -120,8 +156,18 @@ bool tr66_seq_select_layers(Tr66Sequencer *seq, Tr66Selection selection, uint16_
     for (unsigned rhythm = TR66_WALTZ; rhythm <= TR66_RHYTHM_COUNT; ++rhythm)
         if ((rhythms & TR66_RHYTHM_BIT(rhythm)) && tr66_patterns[rhythm].ticks == 0)
             return false;
+    seq->next_engine = ENGINE_TR66;
     seq->next_selection = selection;
     seq->next_rhythms = rhythms;
+    return true;
+}
+
+bool sp66_seq_minipops(Tr66Sequencer *seq, uint32_t patterns)
+{
+    if (!patterns || (patterns >> MP7_PATTERN_COUNT))
+        return false;
+    seq->next_engine = ENGINE_MP7;
+    seq->next_mp7_patterns = patterns;
     return true;
 }
 
@@ -156,6 +202,8 @@ void tr66_seq_start(Tr66Sequencer *seq)
 
 void tr66_seq_stop(Tr66Sequencer *seq)
 {
+    if (seq->engine == ENGINE_MP7)
+        mp7_hit(&seq->mini, MP7_GUIRO_OFF);
     seq->running = false;
     seq->fill_pending = false;
     seq->midi_armed = false;
@@ -230,7 +278,9 @@ void tr66_seq_midi_event(Tr66Sequencer *seq, Tr66MidiEvent event, uint32_t now_m
     case TR66_MIDI_CONTINUE:
         if (seq->midi_follow && (seq->running || seq->midi_armed))
             break;
-        if (!seq->midi_follow && !seq->midi_seek) {
+        /* After a stopped instrument change, Continue starts the new
+         * phrase unless the host supplied an explicit song position. */
+        if ((!seq->midi_follow || seq->engine != seq->next_engine) && !seq->midi_seek) {
             seq->midi_seek = true;
             seq->midi_position = 0;
         }
@@ -258,14 +308,29 @@ void tr66_seq_fill(Tr66Sequencer *seq)
         seq->fill_pending = true;
 }
 
+static void render_active(Tr66Sequencer *seq, float *output, size_t frames)
+{
+    if (!frames)
+        return;
+    if (seq->engine == ENGINE_MP7)
+        mp7_render(&seq->mini, output, frames);
+    else
+        tr66_render(&seq->synth, output, frames);
+    for (size_t i = 0; seq->switch_frames && i < frames; ++i) {
+        output[i] += seq->switch_tail * ((float)seq->switch_frames / SWITCH_FRAMES);
+        --seq->switch_frames;
+    }
+    seq->last_sample = output[frames - 1];
+}
+
 void tr66_seq_render(Tr66Sequencer *seq, float *output, size_t frames)
 {
     if (!seq->running) {
-        tr66_render(&seq->synth, output, frames);
+        render_active(seq, output, frames);
         return;
     }
     if (seq->midi_follow) {
-        tr66_render(&seq->synth, output, frames);
+        render_active(seq, output, frames);
         seq->frame += frames;
         return;
     }
@@ -278,7 +343,7 @@ void tr66_seq_render(Tr66Sequencer *seq, float *output, size_t frames)
         size_t span = (size_t)((distance + seq->increment - 1) / seq->increment);
         if (span > frames)
             span = frames;
-        tr66_render(&seq->synth, output, span);
+        render_active(seq, output, span);
         seq->phase += (uint64_t)span * seq->increment;
         seq->frame += span;
         output += span;

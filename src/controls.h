@@ -21,13 +21,18 @@ typedef struct {
 
 typedef struct {
     Tr66Selection request;
+    uint16_t mp7_pins;      /* ten physical preset buttons, shared by both banks */
+    uint8_t mp7_slot, mp7_bank, mp7_held;
+    float mp7_levels[MP7_EXTRAS];
     unsigned rhythm_slot, variation_slot, bank, volume;
     Tr66KeyDebounce track, side;
     uint16_t pinned_rhythms;
     unsigned fn_scans;
-    bool variation_enabled, initialized, unavailable, fn_used_for_pin;
+    bool variation_enabled, initialized, unavailable, fn_chord;
 } Tr66Controls;
 
+/* Four track and four side LEDs, two bits of brightness per LED. */
+unsigned sp66_controls_leds(const Tr66Controls *controls, const Tr66Sequencer *seq, uint32_t now_ms);
 void tr66_controls_init(Tr66Controls *controls);
 /* Call on each 10 ms input scan. True requests shutdown. */
 bool tr66_controls_scan(Tr66Controls *controls, Tr66Sequencer *seq, Tr66Input input);

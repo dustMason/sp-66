@@ -198,6 +198,33 @@ static float first_band_sample(Tr66VoiceState *state, float input)
     return out;
 }
 
+static void clear_tail(Tr66VoiceState *state)
+{
+    for (unsigned i = 0; i < state->tone_count; ++i) {
+        state->resonator[i].real = 0.0f;
+        state->resonator[i].imag = 0.0f;
+    }
+    state->highpass.z1 = 0.0f;
+    state->highpass.z2 = 0.0f;
+    for (unsigned i = 0; i < state->band_count; ++i) {
+        state->filter[i].z1 = 0.0f;
+        state->filter[i].z2 = 0.0f;
+    }
+}
+
+void tr66_reset(Tr66 *machine)
+{
+    for (unsigned i = 0; i < TR66_VOICE_COUNT; ++i) {
+        Tr66VoiceState *voice = &machine->voices[i];
+        voice->frames_left = 0;
+        voice->noise = voice->fast_noise = 0.0f;
+        clear_tail(voice);
+    }
+    machine->cymbal_age = UINT32_MAX;
+    machine->treble_delay = 0.0f;
+    machine->balance = machine->balance_target;
+}
+
 static float voice_sample(Tr66VoiceState *state, float noise)
 {
     if (state->frames_left == 0)
@@ -234,18 +261,8 @@ static float voice_sample(Tr66VoiceState *state, float noise)
             state->fast_noise *= state->fast_coeff;
         state->attack *= state->gate.attack_coeff;
     }
-    if (state->frames_left == 0) {
-        for (unsigned i = 0; i < state->tone_count; ++i) {
-            state->resonator[i].real = 0.0f;
-            state->resonator[i].imag = 0.0f;
-        }
-        state->highpass.z1 = 0.0f;
-        state->highpass.z2 = 0.0f;
-        for (unsigned i = 0; i < state->band_count; ++i) {
-            state->filter[i].z1 = 0.0f;
-            state->filter[i].z2 = 0.0f;
-        }
-    }
+    if (state->frames_left == 0)
+        clear_tail(state);
     return out;
 }
 

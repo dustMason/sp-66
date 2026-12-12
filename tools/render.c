@@ -83,13 +83,38 @@ static void record_hit(void *context, uint64_t frame, Tr66TriggerMask voices)
     fprintf(context, "%" PRIu64 ",%" PRIu32 "\n", frame, voices);
 }
 
-int main(int argc, char **argv)
+static bool select_mini(Tr66Sequencer *seq, const char *names, const char *extras)
 {
-    if (argc != 7 && argc != 8) {
-        fprintf(stderr, "Usage: %s out.wav rhythm[+rhythm...] variation a|auto|b bpm bars [events.csv]\n", argv[0]);
-        return 2;
+    float levels[MP7_EXTRAS] = {0};
+    if (strcmp(extras, "off") != 0) {
+        for (; *extras; ++extras) {
+            switch (*extras) {
+            case 'q': levels[MP7_Q] = 1; break;
+            case 'g': levels[MP7_G] = 1; break;
+            case 't': levels[MP7_T] = 1; break;
+            default: return false;
+            }
+        }
     }
+    mp7_levels(&seq->mini, 0.5f, levels);
+    uint32_t mask = 0;
+    for (;;) {
+        size_t len = strcspn(names, "+");
+        unsigned i = 0;
+        while (i < MP7_PATTERN_COUNT &&
+               (strlen(mp7_names[i]) != len || memcmp(mp7_names[i], names, len)))
+            ++i;
+        if (i == MP7_PATTERN_COUNT)
+            return false;
+        mask |= 1u << i;
+        if (!names[len])
+            return sp66_seq_minipops(seq, mask);
+        names += len + 1;
+    }
+}
 
+static int select_roland(Tr66Sequencer *seq, char **argv)
+{
     uint16_t rhythms;
     if (!parse_rhythms(argv[2], &rhythms)) {
         fprintf(stderr, "Expected off or base rhythm names joined by +, such as waltz+mambo.\n");
@@ -107,9 +132,6 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    unsigned bpm_milli, bars;
-    Tr66Sequencer seq;
-    tr66_seq_init(&seq, RATE, UINT32_C(14293));
     const char *balance_text = getenv("TR66_RENDER_BALANCE");
     if (balance_text != NULL) {
         char *end;
@@ -119,11 +141,34 @@ int main(int argc, char **argv)
             fprintf(stderr, "TR66_RENDER_BALANCE must be a number from -1 to 1.\n");
             return 2;
         }
-        tr66_balance(&seq.synth, balance);
-        seq.synth.balance = seq.synth.balance_target;
+        tr66_balance(&seq->synth, balance);
+        seq->synth.balance = seq->synth.balance_target;
     }
-    if (!tr66_seq_select_layers(&seq, selection, rhythms)) {
+    if (!tr66_seq_select_layers(seq, selection, rhythms)) {
         fprintf(stderr, "The requested rhythm/variation is unknown or still awaiting transcription.\n");
+        return 2;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 7 && argc != 8) {
+        fprintf(stderr, "Usage: %s out.wav rhythm[+rhythm...] variation a|auto|b bpm bars [events.csv]\n"
+                        "       %s out.wav mp7 rhythm[+rhythm...] off|qgt bpm bars [events.csv]\n",
+                argv[0], argv[0]);
+        return 2;
+    }
+
+    unsigned bpm_milli, bars;
+    Tr66Sequencer seq;
+    tr66_seq_init(&seq, RATE, UINT32_C(14293));
+    if (!strcmp(argv[2], "mp7")) {
+        if (!select_mini(&seq, argv[3], argv[4])) {
+            fprintf(stderr, "Expected MP7 rhythm names joined by + and off or any of q, g, t.\n");
+            return 2;
+        }
+    } else if (select_roland(&seq, argv)) {
         return 2;
     }
     if (!parse_tempo(argv[5], &bpm_milli) || !parse_number(argv[6], 1, 64, &bars)) {

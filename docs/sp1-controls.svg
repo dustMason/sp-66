@@ -7,8 +7,8 @@
     and a preset in the selected variation bank. Track buttons 1 through 3
     select Rock, 2 Beat, or 4 Beat. Track 4 toggles that variation. Hold Function
     and tap Track 4 to pin or unpin the selected base rhythm. The LEDs above
-    the track buttons show the bank and variation status. Press the left
-    rocker up toward B or down toward A to move through A, Auto and B. Auto
+    the track buttons show the bank and variation status. Flick the left rocker up for Mini Pops 7
+    or down for TR-66. Hold Function and press the rocker up toward B or down toward A to move through A, Auto and B. Auto
     plays A then B. The top buttons adjust the master volume. On the right edge
     Play starts or stops playback, the four LEDs show the arrangement and bar
     position, and Function queues a fill with a tap or shuts down with a hold.
@@ -160,10 +160,10 @@
 
   <path class="leader" d="M215 167h11v70h40"/>
   <use xlink:href="#leader-dot" x="266" y="237"/>
-  <text class="label" x="30" y="175">Arrange rocker</text>
-  <text class="note" x="30" y="202">Up to B · Down to A</text>
-  <text class="note" x="30" y="228">A ↔ Auto ↔ B</text>
-  <text class="note" x="30" y="254">Auto plays A then B</text>
+  <text class="label" x="30" y="175">Engine rocker</text>
+  <text class="note" x="30" y="202">Up · Mini Pops 7</text>
+  <text class="note" x="30" y="228">Down · TR-66</text>
+  <text class="note" x="30" y="254">Fn + rocker · Arrange</text>
 
   <g class="id">
     <text x="30" y="317">F1</text>
@@ -179,10 +179,12 @@
   </g>
   <g class="note">
     <text x="66" y="342">50–200 BPM</text>
-    <text x="66" y="401">Bass drum ↔ treble</text>
+    <text x="66" y="401">Bass drum to treble</text>
     <text x="66" y="460">Off or one of 9 rhythms</text>
     <text x="66" y="519">6 presets per bank</text>
   </g>
+
+  <text class="caption" x="914" y="47" text-anchor="end">ROLAND TR-66</text>
 
   <!-- Right edge -->
   <text class="caption" x="717" y="105">RIGHT EDGE</text>

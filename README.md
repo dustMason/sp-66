@@ -1,21 +1,59 @@
 # SP-66
 
-A Roland TR-66 Rhythm Arranger recreation for the Teenage Engineering SP-1.
-The C engine synthesizes the drum voices at 48 kHz and plays all 27 factory
-rhythms. The SP-1 firmware sends the mono mix to the onboard headphone and speaker
-codecs. The firmware uses no samples.
+Two drum machines for the Teenage Engineering SP-1. Flick the left rocker
+**up for Korg Mini Pops 7** (20 rhythms) or **down for Roland TR-66** (27).
+Both synthesize every voice in C at 48 kHz. The firmware contains no samples.
+It sends the mono mix to the headphone and speaker codecs.
+
+**Fader 1 always sets tempo** from 50 to 200 BPM. Play, volume, USB MIDI
+clock and Function shutdown work the same way on both machines. SP-66
+starts on TR-66. During playback the LEDs blink until the next downbeat,
+when the new machine starts its first bar without resetting the clock.
+While stopped, the selection takes effect on Play or MIDI transport.
+The buttons keep their settings when you switch back. The faders follow
+their physical positions.
 
 ## Hear it on your computer
 
 ```sh
 make test render
+work/build/tr66-render work/mini-pops.wav mp7 beguine+slow-rock qt 117 4
 work/build/tr66-render work/sp-66-demo.wav bossa-nova rock-6 auto 120 4
 ```
 
-This renders four bars of Bossa Nova layered with Rock 6, alternating between
+The first command plays two Mini Pops buttons together with quijada and
+tambourine. Use any combination of `q`, `g`, `t`, or use `off` for the
+base pattern. The second renders four bars of Bossa Nova layered with Rock 6, alternating between
 the A and B phrases at 120 BPM, with one second for the final hits to ring out.[^reports]
 
-## SP-1 controls
+## Mini Pops 7 controls
+
+[![Mini Pops 7 controls on the SP-1](docs/sp1-minipops.svg)](docs/sp1-minipops.svg)
+
+| Control | Mini Pops 7 action |
+| --- | --- |
+| Fader 1 | Tempo from 50 to 200 BPM |
+| Fader 2 | Cymbal and hi-hat level. Start in the middle |
+| Fader 3 | Select one of the ten [rhythm buttons](docs/mp7-rhythms.md), bottom to top |
+| Fader 4 | Level of the extra percussion. Bottom turns it off |
+| T1, T2, T3 | Tap to hold **quijada**, **guiro** or **tambourine** at its current level. A bright LED means held. Tap again to follow Fader 4 |
+| T4 | Change between the upper and lower rows of presets. Lit means lower |
+| Function + T4 | Pin or unpin the button under Fader 3. Move Fader 3 to add another rhythm. Pins follow the bank switch |
+| Function | Tap to clear pins, hold about two seconds for shutdown |
+| Side LEDs | Current beat |
+
+To hear **Beguine + Slow Rock**, flick up, select the lower row with T4,
+pin button 4 (Beguine), then slide to button 6 (Slow Rock). Set Fader 4
+low, tap T2 to keep the guiro quiet, then raise Fader 4 to bring in the
+quijada and tambourine. Tap Play. This combination also turns the Beguine
+parts into triplets.
+
+See the [rhythm evidence](docs/mp7-rhythms.md), [resonator measurements](docs/mp7-tone.md),
+[noise measurements](docs/mp7-noise.md) and [whole-machine comparison](docs/mp7-mix.md).
+The two-engine firmware has been built and tested on the host. The earlier
+SP-1 hardware run below predates Mini Pops.
+
+## TR-66 controls
 
 [![SP-66 control map with an angled SP-1 line drawing and annotated faders, buttons, LEDs, rocker, and ports](docs/sp1-controls.svg)](docs/sp1-controls.svg)
 
@@ -27,7 +65,7 @@ the A and B phrases at 120 BPM, with one second for the final hits to ring out.[
 | Fader 4 | Six presets within the current variation bank |
 | T1, T2, T3 | Select Rock, 2 Beat, or 4 Beat |
 | T4 | Tap to toggle the selected variation. Hold Function and tap T4 to pin or unpin the rhythm under Fader 3 |
-| Arrange rocker | Press down toward A or up toward B, one position at a time through A, Auto, and B |
+| Function + rocker | Hold Function and flick down toward A or up toward B, one position at a time through A, Auto and B |
 | Play | Start or stop |
 | Function | Tap for one fill on the next bar while playing, hold for about two seconds for shutdown |
 | Volume buttons | Master output level |
@@ -144,7 +182,7 @@ utility and select the SP-1 `.bin`. Flashing replaces the factory application.
 Treat replacing the factory firmware as one-way. See the
 [SP-1 installation notes](https://learn.adafruit.com/hacking-the-teenage-engineering-sp-1/install-circuitpython).
 
-The host engine rendered 5,103 passes across all supported selections and
+The TR-66 host engine rendered 5,103 passes across all supported selections and
 Arrange settings at 50, 120 and 200 BPM, with Balance centered and at both
 ends. The loudest sample was 0.557 of digital full scale, with zero clipped samples.
 

@@ -133,6 +133,7 @@ extern const Tr66Patch tr66_factory_voices[TR66_VOICE_COUNT];
 extern const float tr66_line_gain;
 
 void tr66_init(Tr66 *machine, float sample_rate, uint32_t seed);
+void tr66_reset(Tr66 *machine);
 void tr66_hit(Tr66 *machine, Tr66TriggerMask voices);
 Tr66Balance tr66_balance_gains(float position); /* reference gains at 65 Hz and 8.17 kHz */
 void tr66_balance(Tr66 *machine, float position); /* -1 bass, 0 center, +1 treble */

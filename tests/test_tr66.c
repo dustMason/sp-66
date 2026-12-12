@@ -984,10 +984,13 @@ static void test_controls(void)
     input.fader[2] = 1630; /* Just below Bossa's edge. */
     input.track = TR66_KEY_NONE;
     input.side = TR66_KEY_A;
+    input.fn = true;
     for (unsigned i = 0; i < 3; ++i)
         assert(!tr66_controls_scan(&controls, &seq, input));
     assert(controls.request.rhythm == TR66_BOSSA_NOVA);
     assert(controls.request.arrange == TR66_ARRANGE_A);
+    input.fn = false;
+    assert(!tr66_controls_scan(&controls, &seq, input));
     input.track = TR66_KEY_PLAY;
     input.fn = true;
     for (unsigned i = 0; i < 6; ++i)

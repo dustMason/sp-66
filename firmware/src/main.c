@@ -248,42 +248,6 @@ static void set_leds(unsigned mask)
     tr66_sp1_diagnostics.scan_phase = 40;
 }
 
-static void publish_leds(void)
-{
-    unsigned state = 3u << (controls.bank * 2);
-    /* Show the pin for the rhythm under Fader 3 while Function is held. */
-    bool t4_lit = controls.fn_scans > 0 ?
-                  (controls.pinned_rhythms & TR66_RHYTHM_BIT(controls.request.rhythm)) != 0 :
-                  controls.variation_enabled;
-    if (t4_lit)
-        state |= 3u << 6;
-    if (controls.unavailable && (k_uptime_get_32() % 500 < 250))
-        state &= ~(3u << (controls.bank * 2));
-
-    unsigned bars = 0x0f;
-    if (controls.request.arrange == TR66_ARRANGE_A)
-        bars = 0x03;
-    if (controls.request.arrange == TR66_ARRANGE_B)
-        bars = 0x0c;
-    for (unsigned i = 0; i < 4; ++i) {
-        if (bars & BIT(i))
-            state |= 1u << (8 + 2 * i);
-    }
-    if (seq.running) {
-        unsigned bar = seq.bar;
-        if (seq.selection.arrange == TR66_ARRANGE_A)
-            bar %= 2;
-        if (seq.selection.arrange == TR66_ARRANGE_B)
-            bar = 2 + bar % 2;
-        if (seq.fill)
-            bar = 3;
-        unsigned shift = 8 + 2 * bar;
-        state &= ~(3u << shift);
-        state |= (seq.tick < 4 ? 3u : 2u) << shift;
-    }
-    atomic_set(&led_state, state);
-}
-
 static void scan_controls(struct k_work *work)
 {
     ++tr66_sp1_diagnostics.scans;
@@ -440,7 +404,7 @@ static int run_audio(void)
             ++tr66_sp1_diagnostics.blocks;
             last_write = k_uptime_get();
             if (codecs_ready)
-                publish_leds();
+                atomic_set(&led_state, sp66_controls_leds(&controls, &seq, k_uptime_get_32()));
             continue;
         }
         k_mem_slab_free(&audio_blocks, data);

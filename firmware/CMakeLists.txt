@@ -9,6 +9,10 @@ target_sources(app PRIVATE
     src/usb_midi.c
     ../src/controls.c
     ../src/midi.c
+    ../src/mp7.c
+    ../src/mp7_patterns.c
+    ../src/mp7_tone.c
+    ../src/mp7_noise.c
     ../src/patterns.c
     ../src/sequencer.c
     ../src/tr66.c
