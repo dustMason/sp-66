@@ -1,8 +1,12 @@
 CC ?= cc
 CFLAGS ?= -O3 -g -std=c11 -Wall -Wextra -Wpedantic -Werror
 BUILD := work/build
+HOSTCC ?= $(CC)
+BANK_TOOL := tools/ds64_bank.c tools/ds64_bank_tone.c tools/ds64_bank_noise.c
+BANK_INPUTS := $(BANK_TOOL) src/ds64_bank.h src/ds64_voices.h src/ds64_tone.h \
+               src/ds64_noise.h src/ds64_tone.inc src/ds64_noise.inc
 MP7 := src/mp7.c src/mp7_patterns.c src/mp7_tone.c src/mp7_noise.c
-DS64 := src/ds64.c src/ds64_patterns.c src/ds64_tone.c src/ds64_noise.c
+DS64 := src/ds64.c src/ds64_patterns.c src/ds64_tone.c src/ds64_noise.c $(BUILD)/ds64_samples.c
 CORE := $(MP7) $(DS64) src/tr66.c src/patterns.c src/sequencer.c src/controls.c src/midi.c
 HEADERS := $(wildcard src/*.h src/*.inc)
 
@@ -11,6 +15,13 @@ all: $(BUILD)/libtr66.so
 
 $(BUILD):
 	mkdir -p $@
+
+$(BUILD)/ds64-bank: $(BANK_INPUTS) | $(BUILD)
+	$(HOSTCC) $(CFLAGS) -ffp-contract=off -Isrc $(BANK_TOOL) -o $@ -lm
+
+$(BUILD)/ds64_samples.c: $(BUILD)/ds64-bank
+	$< $@.tmp
+	mv $@.tmp $@
 
 $(BUILD)/libtr66.so: $(CORE) $(HEADERS) tools/render_stem.c tools/mp7_capture.c tools/ds64_capture.c | $(BUILD)
 	$(CC) $(CFLAGS) -fPIC -shared -Isrc $(CORE) tools/render_stem.c tools/mp7_capture.c tools/ds64_capture.c -o $@ -lm

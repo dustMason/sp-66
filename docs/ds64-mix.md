@@ -3,25 +3,27 @@
 The [stereo hardware demo](https://www.youtube.com/watch?v=FSTAfUqss34)
 lets us isolate hits even during a rhythm. Most sounds occupy just one
 channel. SP-66 keeps those placements through headphones and folds both
-channels into the speaker. All 19 voices are synthesized. The application
-contains the scores and model coefficients. No recorded audio or Elka
-ROM data is needed to build or run it.
+channels into the speaker. All 19 voices are synthesized. During the build,
+a [native C program](../tools/ds64_bank.c) renders 18 waveforms from the
+model coefficients. The application contains those waveforms and the
+scores. The SP-1 reads the hits directly from flash. No recorded audio
+or Elka ROM data is needed to build or run it.
 
 ## How it works
 
 - Ten pitched sounds use 519 sine components in total. Each has a frequency,
   phase, amplitude and Gaussian envelope with separate rise and fall times.
   This captures changes in pitch and attack shape within a single hit.
-  The firmware generates them at 36 kHz in 69,644 bytes of 16-bit RAM and
-  interpolates during playback.
+  The [tone generator](../tools/ds64_bank_tone.c) renders them at 36 kHz
+  in 69,644 bytes of signed 16-bit audio. The player interpolates to 48 kHz.
 - The upper fill tom plays the low tom an octave higher. Either tom stops
   the previous one. The short sounds called `high` and `mid` in the
   score are separate percussion voices.
 - Eight sounds combine ringing tones with seeded noise. Two 25-tap
   filters and independent envelopes shape the noise through the attack
-  and decay. The firmware generates these at 48 kHz, storing them in
-  89,184 bytes with square-root compression. Open hat, closed hat and
-  ride cut each other short.
+  and decay. The [noise generator](../tools/ds64_bank_noise.c) renders
+  these at 48 kHz in 89,184 bytes with square-root compression.
+  Open hat, closed hat and ride cut each other short.
 - The kick sits near the center, slightly louder on the right. Snare,
   hats, toms, high percussion, cowbell, block and tambourine play left.
   Ride, clap, shaker, brush, rim, mid percussion, two bells and clave
@@ -101,10 +103,30 @@ cmp src/ds64_noise.inc work/ds64_noise.inc
 
 ## SP-1
 
-The Zephyr 4.3.1 build uses 190,540 bytes of flash and 199,752 bytes of
-RAM. The firmware generates the sounds once at startup, servicing the
-watchdog and checking Function along the way. Master volume starts at
-15 of 15 on every boot. Switching instruments preserves the current level.
+Both `make` and `west build` compile and run the same generator. It
+writes `ds64_samples.c` into the build directory. Changing a model table
+or the generator triggers a rebuild. The ARM linker places the waveforms,
+voice descriptors and decompression table in read-only flash. Only the
+playback positions, levels and mix buffers need RAM for Drumstar.
+The TR-66 and Mini Pops still synthesize in real time. Master volume
+starts at 15 of 15 on every boot and carries across instrument changes.
+
+| Zephyr 4.3.1 build | Application flash | RAM |
+| --- | ---: | ---: |
+| Synthesis at boot (`31d68ef`) | 190,540 bytes | 199,752 bytes |
+| Synthesis at build time | 323,064 bytes | 35,912 bytes |
+
+Generating the bank on the build host frees 160 KiB of RAM. The firmware
+uses 35.37% of the 892 KiB application slot. The bank, including the
+tables, occupies 160,140 bytes. The larger application takes more data
+to upload. It skips about 104 million ARM instructions and 131 pauses
+for watchdog and USB service that the old generator needed on startup.
+The watchdog, USB and Function shutdown remain active.
+
+Clang and GCC on the development Mac produced identical banks. The
+desktop Drumstar demo and comparison report stayed byte-identical.
+Rounding in the previous ARM build differed by one quantization step
+at 39 of 34,822 pitched frames and 515 of 89,184 noise frames.
 
 The full-volume sweep covers every variation at 50, 120 and 200 BPM
 with balance at the center and both ends. Each pass includes an intro,
@@ -116,6 +138,8 @@ An ARM emulator exercised the compiled output routine at 200 BPM, including
 Mini Pops banks with all ten buttons pressed. The largest estimated costs
 per 64 frames were 43,642 cycles for Drumstar and 71,207 for Mini Pops.
 The nominal budget is 85,333 cycles. Timing on the board also depends on
-interrupts and peripheral activity. In the Drumstar cases the RMS
-difference from the host output was at least 52 dB below the signal.
-See the [physical startup test](../README.md#hardware-status-and-diagnostics).
+flash access, interrupts and peripheral activity. In the Drumstar cases
+the RMS difference from the desktop output was at least 61 dB below
+the signal. The [physical startup test](../README.md#hardware-status-and-diagnostics)
+applies to the earlier RAM build. Boot time and sustained playback with
+the bank in flash still need measurement on the SP-1.

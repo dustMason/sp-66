@@ -17,8 +17,6 @@ typedef struct {
     uint32_t step;
 } Ds64Tone;
 
-/* Optional startup callback. Returning false cancels generation. */
-bool ds64_tone_prepare(bool (*service)(void));
 void ds64_tone_init(Ds64Tone *t, float rate, uint32_t seed);
 void ds64_tone_reset(Ds64Tone *t);
 void ds64_tone_hit(Ds64Tone *t, uint32_t mask, const float *gains);

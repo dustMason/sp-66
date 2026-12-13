@@ -1,26 +1,34 @@
 #include "controls.h"
+#include "ds64_bank.h"
 
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
-static unsigned calls;
-static bool service(void)
+static void bank(void)
 {
-    return ++calls != 4;
-}
-
-static void startup(void)
-{
-    /* Power-off during generation must not mark a partial wave as ready. */
-    assert(!ds64_tone_prepare(service) && calls == 4);
-    assert(ds64_tone_prepare(service) && calls > 30);
-    calls = 0;
-    assert(!ds64_noise_prepare(service) && calls == 4);
-    assert(ds64_noise_prepare(service) && calls > 80);
-    calls = 0;
-    assert(ds64_noise_prepare(service) && ds64_tone_prepare(service) && !calls);
+    uint32_t voices = 0;
+    const Ds64TonePatch *low = NULL, *tom = NULL;
+    for (unsigned i = 0; i < DS64_TONE_COUNT; ++i) {
+        const Ds64TonePatch *p = &ds64_tone_patches[i];
+        assert(p->voice < DS64_VOICE_COUNT && p->frames > 0 && p->frames < 65536);
+        assert(ds64_tone_wave[p->offset + p->frames] == 0);
+        voices |= DS64_BIT(p->voice);
+        if (p->voice == DS64_LOW) low = p;
+        if (p->voice == DS64_TOM) tom = p;
+    }
+    assert(low && tom && low->offset == tom->offset && low->frames == tom->frames);
+    for (unsigned i = 0; i < DS64_NOISE_COUNT; ++i) {
+        const Ds64NoisePatch *p = &ds64_noise_patches[i];
+        assert(p->voice < DS64_VOICE_COUNT && p->frames > 0 && p->frames < 65536);
+        voices |= DS64_BIT(p->voice);
+        for (unsigned j = 0; j < p->frames; ++j)
+            assert(ds64_noise_wave[p->offset+j] >= -127);
+    }
+    assert(voices == DS64_BIT(DS64_VOICE_COUNT) - 1);
+    for (int i = -127; i <= 127; ++i)
+        assert(ds64_unpack[i+127] == i * fabsf((float)i) / (127.f * 127.f));
 }
 
 static void voices(void)
@@ -243,7 +251,7 @@ static void transport(void)
 
 int main(void)
 {
-    startup();
+    bank();
     voices();
     stereo();
     fills();

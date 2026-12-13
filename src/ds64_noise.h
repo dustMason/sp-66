@@ -17,8 +17,6 @@ typedef struct {
     uint32_t step;
 } Ds64Noise;
 
-/* Run once during startup. Returning false from service cancels generation. */
-bool ds64_noise_prepare(bool (*service)(void));
 void ds64_noise_init(Ds64Noise *n, float rate, uint32_t seed);
 void ds64_noise_reset(Ds64Noise *n);
 void ds64_noise_hit(Ds64Noise *n, uint32_t mask, const float *gains);

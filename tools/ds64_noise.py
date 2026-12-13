@@ -222,7 +222,7 @@ def noise(name, res, seed, variation):
         ]
         amps[i] = np.sqrt(np.mean(section**2) + np.mean(variation_section**2))
     gains = np.interp(np.arange(n), frames, amps)
-    # Uniform LCG, identical to the one in ds64_noise_prepare().
+    # Uniform LCG, identical to the one in tools/ds64_bank_noise.c.
     z = []
     for _ in range(n):
         seed = (1664525 * seed + 1013904223) & 0xFFFFFFFF

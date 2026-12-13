@@ -5,10 +5,11 @@ Three drum machines for the Teenage Engineering SP-1. Flick the left rocker
 
 **Roland TR-66** (27 presets) → **Korg Mini Pops 7** (20) → **Elka Drumstar 64** (64).
 
-Every sound is synthesized in C. The Drumstar builds its sounds in RAM
-at startup and plays in stereo through the headphone jack. The speaker
-gets the mono mix. The output runs at 48 kHz. No recordings or sample ROMs
-are bundled.
+Every sound is synthesized in C. The TR-66 and Mini Pops run their synths
+live. The firmware build synthesizes the Drumstar hits once and includes
+them in the application. The SP-1 plays them straight from flash, in
+stereo through headphones or mono through the speaker. All three sequence
+live at 48 kHz. No hardware recordings or factory sample ROMs are bundled.
 
 **Fader 1 always sets tempo** from 50 to 200 BPM. Play, volume, USB MIDI
 clock and Function shutdown work the same way on all three machines. SP-66
@@ -202,14 +203,17 @@ TR66_RENDER_BALANCE=0.3198 python3 tools/compare_reverb.py --report work/reverb-
 For SP-1, use Zephyr 4.3.1, the SDK 0.17.4 ARM toolchain, and the `cmsis`,
 `cmsis_6` and `hal_nordic` modules pinned by the Zephyr manifest. From a
 configured west workspace, with the Zephyr Python dependencies and DTC
-available, set `tr66_project` to this project directory.
+available, set `tr66_project` to this project directory. A native C11
+compiler (Clang or GCC) builds the Drumstar sound bank automatically.
+If needed, pass `-DSP66_HOST_CC=/path/to/cc` after the `--` below.
 
 ```sh
-west build -b stem_player -d "$tr66_project/work/sp1-ds64" "$tr66_project/firmware" -- -DBOARD_ROOT="$tr66_project/firmware"
+west build -b stem_player -d "$tr66_project/work/sp1-flash" "$tr66_project/firmware" -- -DBOARD_ROOT="$tr66_project/firmware"
 ```
 
-The development image is `work/sp1-ds64/zephyr/tr66-sp1.bin`, linked at
-`0x20000` for the SP-1 application slot. Board and codec sources are credited
+The development image is `work/sp1-flash/zephyr/tr66-sp1.bin`, linked at
+`0x20000` for the SP-1 application slot. Flash this single file.
+The sound bank needs no separate upload. Board and codec sources are credited
 in [firmware/NOTICE](firmware/NOTICE). The build exposes startup and runtime
 diagnostics over USB serial and in a RAM struct for SWD inspection. See the
 hardware status below before flashing.
@@ -242,7 +246,15 @@ second, the rhythm stops and Play can start standalone again.
 
 ## Hardware status and diagnostics
 
-On 2026-12-12 the full-volume, three-machine image booted on an SP-1.
+### Build with Drumstar sounds in flash
+
+This image skips sound generation on startup and frees 160 KiB of RAM.
+It passed the host and ARM emulator checks. Boot time and playback from
+flash still need a physical SP-1 test. See the [build comparison](docs/ds64-mix.md#sp-1).
+
+### Earlier build with Drumstar sounds in RAM
+
+On 2026-12-12 the three-machine image from `31d68ef` booted on an SP-1.
 The serial log showed sound generation at 1 and 2 seconds and working
 codecs and controls at 3 seconds. macOS listed **SP-66** as a MIDI
 destination. At 178 seconds, just before USB disconnected, the device
@@ -300,7 +312,6 @@ across the bootloader still needs verification.
 | --- | --- |
 | 1 | Watchdog setup attempted and cycle counter starting |
 | 2 | Initializing controls and LEDs |
-| 7 | Synthesizing the Drumstar sounds in RAM |
 | 3 | Attempting codec power-on and I2S startup |
 | 4 | I2S primed and waiting for codec configuration |
 | 5 | Codecs ready and control scanning scheduled |
@@ -312,9 +323,9 @@ Scan phases 10–15 identify the ADC input being read (track buttons, side
 buttons, then faders 1–4). Phase 20 is input decoding, 30–37 an LED update,
 40 LEDs updated, 50 jack detection, and 60–61 scheduling the next scan.
 
-The side LEDs animate during sound generation. The firmware services
-the watchdog and checks for Function shutdown throughout this stage.
-The bootloader lights Track 1 steadily. The audio loop
+The side LED nearest Function lights during startup. The bootloader
+lights Track 1 steadily. Only the earlier build that generated sounds
+at boot used stage 7 and animated the side LEDs. The audio loop
 stops waiting after 2.5 seconds for codec setup or 500 ms without a
 successful I2S write after setup. Either timeout reports `-110`. On
 failure the side row flashes, the codecs are powered down, charging

@@ -249,19 +249,6 @@ static void set_leds(unsigned mask)
     tr66_sp1_diagnostics.scan_phase = 40;
 }
 
-/* Called between tiles, before the ADC worker or the audio stream starts. */
-static bool service_synthesis(void)
-{
-    static unsigned tiles;
-    sp1_feed_watchdog();
-    if (tiles % 8 == 0)
-        set_leds(3u << (8 + 2 * ((tiles / 8) % 4)));
-    ++tiles;
-    /* Let USB and diagnostics run even when the main thread is busy. */
-    k_msleep(1);
-    return !atomic_get(&power_requested);
-}
-
 static void scan_controls(struct k_work *work)
 {
     ++tr66_sp1_diagnostics.scans;
@@ -509,13 +496,6 @@ int main(void)
     if (rc == 0)
         rc = init_controls();
     if (rc == 0) {
-        tr66_sp1_diagnostics.stage = 7;
-        if (!ds64_tone_prepare(service_synthesis) || !ds64_noise_prepare(service_synthesis)) {
-            /* Codecs and I2S are still off. Leave charging enabled. */
-            set_leds(0);
-            idle_until_wake();
-            return 0;
-        }
         set_leds(3u << 8);
         sp1_feed_watchdog();
         tr66_seq_init(&seq, RATE, UINT32_C(14293));
