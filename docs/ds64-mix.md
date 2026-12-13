@@ -123,6 +123,14 @@ to upload. It skips about 104 million ARM instructions and 131 pauses
 for watchdog and USB service that the old generator needed on startup.
 The watchdog, USB and Function shutdown remain active.
 
+The [SP-1](https://github.com/timknapen/SP-1-dev/wiki/Hardware-overview)
+has 1 MiB of internal flash and a separate 4 GB eMMC. Our
+[partition map](../firmware/boards/teenageengineering/stem_player/stem_player.dts)
+reserves 128 KiB for the bootloader and leaves the final 4 KiB page alone.
+This build leaves 590,344 bytes (576.5 KiB) for additional code and sounds
+in the application slot. SP-66 leaves the eMMC untouched. The linker
+allocates 35.1 KiB of the 256 KiB of RAM.
+
 Clang and GCC on the development Mac produced identical banks. The
 desktop Drumstar demo and comparison report stayed byte-identical.
 Rounding in the previous ARM build differed by one quantization step
@@ -140,6 +148,5 @@ per 64 frames were 43,642 cycles for Drumstar and 71,207 for Mini Pops.
 The nominal budget is 85,333 cycles. Timing on the board also depends on
 flash access, interrupts and peripheral activity. In the Drumstar cases
 the RMS difference from the desktop output was at least 61 dB below
-the signal. The [physical startup test](../README.md#hardware-status-and-diagnostics)
-applies to the earlier RAM build. Boot time and sustained playback with
-the bank in flash still need measurement on the SP-1.
+the signal. See the [physical startup tests](../README.md#hardware-status-and-diagnostics)
+for both builds.

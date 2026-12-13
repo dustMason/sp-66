@@ -248,9 +248,24 @@ second, the rhythm stops and Play can start standalone again.
 
 ### Build with Drumstar sounds in flash
 
-This image skips sound generation on startup and frees 160 KiB of RAM.
-It passed the host and ARM emulator checks. Boot time and playback from
-flash still need a physical SP-1 test. See the [build comparison](docs/ds64-mix.md#sp-1).
+Image `206db86` booted on an SP-1 on 2026-12-12. By the first status
+line at 1.001 seconds it had queued 685 audio blocks and attempted
+80 control scans. macOS recognized the **SP-66** MIDI port. At 750 blocks
+per second, this puts the start of audio streaming at roughly 0.09 seconds
+of application uptime, down from 2.8 seconds with synthesis at boot.
+These estimates exclude time in the bootloader.
+
+Over 181 seconds the device queued 135,952 blocks and attempted
+16,097 scans. One block exceeded its budget by 482 cycles (7.5 µs)
+in the first second. Three ADC timeouts recovered. There were no further
+overruns, I2S write errors or reported faults. The counters show that
+audio and controls were running. They do not measure analog output or
+identify the playing rhythm. Sustained Drumstar playback and live MIDI
+timing still need separate checks.
+
+The application is 323,064 bytes. Its SHA-256 is
+`1907f96cb47805310dd2109988a3c84d32942b055ac8b2f291702373af406249`.
+See the [build and storage comparison](docs/ds64-mix.md#sp-1).
 
 ### Earlier build with Drumstar sounds in RAM
 
